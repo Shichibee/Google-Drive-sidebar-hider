@@ -118,7 +118,7 @@ function injectDirectDownloadStyle() {
       display: inline-flex;
       align-items: center;
       justify-content: center;
-      margin-left: 10px;
+      margin-right: 10px;
       padding: 4px;
       border-radius: 50%;
       text-decoration: none;
@@ -181,7 +181,7 @@ function addDriveDownloadButtons() {
     directLink.addEventListener('dblclick', stopEvent);
 
     // ファイル名セルの末尾にボタンを差し込む
-    nameCell.appendChild(directLink);
+    nameCell.prepend(directLink);
   });
 }
 
