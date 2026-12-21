@@ -15,7 +15,7 @@ Googleドライブの左側サイドメニュー（マイドライブやゴミ�
 
 <img width="959" height="565" alt="2分割" src="https://github.com/user-attachments/assets/60db91d7-70d9-4d1e-baec-3c276efc1fab" />
 
-<!-- ここにワンクリックのスクショ入れたい -->
+<img width="413" height="336" alt="oneclick" src="https://github.com/user-attachments/assets/df01b760-1a6f-4c36-9b80-092e7ce7621c" />
 
 ## 📦 インストール方法（導入手順）
 
@@ -36,7 +36,7 @@ Googleドライブの左側サイドメニュー（マイドライブやゴミ�
 3. 自動開閉のON/OFF、動作するウィンドウ幅、Google独自ファイルのダウンロード形式などを変更し、「設定を保存」をクリックしてください。
 4. 設定変更後、Googleドライブのページを再読み込み（リロード）すると反映されます。
 
-<!-- ここにオプションのスクリーンショット入れたい -->
+<img width="474" height="446" alt="option" src="https://github.com/user-attachments/assets/9f239a92-55de-49aa-aa4d-54fad78e3c9c" />
 
 ## ⚠️ 注意事項
 
