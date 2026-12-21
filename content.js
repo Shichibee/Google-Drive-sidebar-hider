@@ -3,50 +3,62 @@ const selectors = ['div.ZHllM', 'div.ALpC8b.fVVp2c', '.a-U-ye-ha'];
 // 半分に割った後、余裕を持たせるために 10ピクセル 足す
 const defaultLimitWidth = Math.floor(window.screen.width / 2) + 10;
 
-let autoHideWidth = defaultLimitWidth; 
-let enableAutoHide = true; 
+let autoHideWidth = defaultLimitWidth;
+let enableAutoHide = true;
 let lastWidth = window.innerWidth;
 
-// ▼▼▼ 新しく追加：画面左端に浮遊するボタンを作る ▼▼▼
+// ★追加：Google独自形式のダウンロード形式設定（デフォルト値）
+let docFormat = 'docx';
+let sheetFormat = 'xlsx';
+let slideFormat = 'pptx';
+
+// ▼ 画面左端に浮遊するボタンを作る
 const floatingBtn = document.createElement('button');
-floatingBtn.innerText = '≡'; // ボタンのアイコン代わりのテキスト
+floatingBtn.innerText = '≡';
 floatingBtn.style.position = 'fixed';
-floatingBtn.style.left = '0px';        // 画面の左端にピタッとくっつける
-floatingBtn.style.top = '50%';         // 画面の縦半分の位置
-floatingBtn.style.transform = 'translateY(-50%)'; // ぴったり中央に合わせる調整
-floatingBtn.style.zIndex = '9999';     // どんな要素よりも一番手前に表示する
+floatingBtn.style.left = '0px';
+floatingBtn.style.top = '50%';
+floatingBtn.style.transform = 'translateY(-50%)';
+floatingBtn.style.zIndex = '9999';
 floatingBtn.style.padding = '12px 8px';
-floatingBtn.style.backgroundColor = '#1a73e8'; // ドライブのテーマカラーっぽい青色
+floatingBtn.style.backgroundColor = '#1a73e8';
 floatingBtn.style.color = 'white';
 floatingBtn.style.border = 'none';
-floatingBtn.style.borderTopRightRadius = '6px';    // 右側の角だけ丸くしてタブっぽくする
+floatingBtn.style.borderTopRightRadius = '6px';
 floatingBtn.style.borderBottomRightRadius = '6px';
 floatingBtn.style.cursor = 'pointer';
 floatingBtn.style.boxShadow = '2px 2px 5px rgba(0,0,0,0.3)';
-floatingBtn.style.opacity = '0.5'; // 普段は少し透けさせて、作業の邪魔にならないようにする
+floatingBtn.style.opacity = '0.5';
 
-// マウスが乗ったときだけ、くっきり表示させるギミック
 floatingBtn.addEventListener('mouseenter', () => { floatingBtn.style.opacity = '1'; });
 floatingBtn.addEventListener('mouseleave', () => { floatingBtn.style.opacity = '0.5'; });
-
-// 画面内のボタンが押されたときの動作（右上の拡張機能アイコンを押した時と同じ動き）
 floatingBtn.addEventListener('click', () => {
   setMenuVisibility(isMenuHidden());
 });
 
-// 作成したボタンを、Googleドライブの画面に追加する
 document.body.appendChild(floatingBtn);
-// ▲▲▲ 新しく追加するコードはここまで ▲▲▲
-
 
 // ① 設定画面で保存された値を読み込む
-chrome.storage.sync.get({ limitWidth: defaultLimitWidth, enableAutoHide: true }, (items) => {
+chrome.storage.sync.get({
+  limitWidth: defaultLimitWidth,
+  enableAutoHide: true,
+  docFormat: 'docx',
+  sheetFormat: 'xlsx',
+  slideFormat: 'pptx'
+}, (items) => {
   autoHideWidth = items.limitWidth;
-  enableAutoHide = items.enableAutoHide; 
+  enableAutoHide = items.enableAutoHide;
+  docFormat = items.docFormat;
+  sheetFormat = items.sheetFormat;
+  slideFormat = items.slideFormat;
+
   setTimeout(initCheck, 1500);
+
+  // 設定の読み込みが終わってからダウンロードボタンの監視をスタートする
+  addDriveDownloadButtons();
+  downloadObserver.observe(document.body, { childList: true, subtree: true });
 });
 
-// メニューが隠れているかどうかを判定する関数
 function isMenuHidden() {
   for (const selector of selectors) {
     const el = document.querySelector(selector);
@@ -54,10 +66,9 @@ function isMenuHidden() {
       return el.style.display === 'none';
     }
   }
-  return false; 
+  return false;
 }
 
-// メニューの表示・非表示を切り替える関数
 function setMenuVisibility(show) {
   for (const selector of selectors) {
     const elements = document.querySelectorAll(selector);
@@ -67,7 +78,6 @@ function setMenuVisibility(show) {
   }
 }
 
-// 初期読み込み時のチェック
 function initCheck() {
   if (enableAutoHide && window.innerWidth <= autoHideWidth) {
     setMenuVisibility(false);
@@ -82,8 +92,7 @@ window.addEventListener('resize', () => {
 
   if (lastWidth > autoHideWidth && currentWidth <= autoHideWidth) {
     setMenuVisibility(false);
-  }
-  else if (lastWidth <= autoHideWidth && currentWidth > autoHideWidth) {
+  } else if (lastWidth <= autoHideWidth && currentWidth > autoHideWidth) {
     setMenuVisibility(true);
   }
 
@@ -97,16 +106,15 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
   }
 });
 
-
-const directDownloadInitialColor = '#5f6368'; // ドライブのアイコンに合わせたグレー
-const directDownloadHoverColor = '#0b57d0';   // ホバー時の青色
+// ▼▼▼ ワンクリック直ダウンロード機能 ▼▼▼
+const directDownloadInitialColor = '#5f6368';
+const directDownloadHoverColor = '#0b57d0';
 const downloadSvg = `<svg viewBox="0 0 200 200" xmlns="http://www.w3.org/2000/svg" version="1.1">
   <path d="M 100 10 L 100 160" stroke="currentColor" stroke-width="20" fill="transparent" />
   <path d="M 40 100 L 100 160 L 160 100" stroke="currentColor" stroke-width="20" fill="transparent" />
   <path d="M 10 140 L 10 190 L 190 190 L 190 140" stroke="currentColor" stroke-width="20" fill="transparent"/>
 </svg>`;
 
-// アイコン用のCSSを流し込む
 function injectDirectDownloadStyle() {
   if (document.getElementById('drive-direct-download-style')) return;
 
@@ -133,40 +141,58 @@ function injectDirectDownloadStyle() {
   document.head.appendChild(style);
 }
 
-// ファイル一覧の各行にダウンロードボタンを追加する
 function addDriveDownloadButtons() {
   injectDirectDownloadStyle();
 
-  // ログイン中のアカウント番号（/u/0/ や /u/1/ など）を取得
   const pageURL = window.location.href;
   const loginMatch = pageURL.match(/\/u\/(\d+)\//);
   const loginID = loginMatch ? loginMatch[1] : 0;
 
-  // リスト表示の各行（data-id を持っている行）を取得
   const rows = document.querySelectorAll('div[role="row"][data-id], tr[data-id]');
 
   rows.forEach((row) => {
-    // すでにボタンを追加済みの行はスキップ
     if (row.querySelector('.drive-direct-download')) return;
 
     const fileId = row.getAttribute('data-id');
     if (!fileId) return;
 
-    // フォルダは単独直ダウンロードできないため除外する
-    // （行の中のツールチップやラベルに「フォルダ」「Folder」が含まれるかで簡易判定）
-    const isFolder = row.querySelector('[aria-label*="フォルダ"], [aria-label*="Folder"], [data-tooltip*="フォルダ"], [data-tooltip*="Folder"]');
-    if (isFolder) return;
+    // 行のラベル情報からファイルの種類を判定する
+    const rowLabel = row.textContent + ' ' + Array.from(row.querySelectorAll('[aria-label], [data-tooltip]'))
+      .map(el => (el.getAttribute('aria-label') || '') + ' ' + (el.getAttribute('data-tooltip') || ''))
+      .join(' ');
 
-    // ファイル名が入っている最初のセル（箱）を探す
+    // 直ダウンロード非対応のファイル形式をまとめて除外
+    const unsupportedPattern = /フォルダ|Folder|Google フォーム|Google Forms|Google サイト|Google Sites|マイマップ|My Maps|Apps Script|Google Vids|図形描画|Drawings|ショートカット|Shortcut/i;
+    if (unsupportedPattern.test(rowLabel)) {
+      return;
+    }
+
+    // ファイル名が入っている最初のセルを探す
     const nameCell = row.querySelector('div[role="gridcell"], td');
     if (!nameCell) return;
 
-    // 直ダウンロード用のリンクを作成（export=download をつけると確実にDLが始まります）
-    const directURL = `https://drive.google.com/u/${loginID}/uc?export=download&id=${fileId}`;
+    // ファイルの種類とオプション設定に合わせてURLを決定する
+    let directURL = `https://drive.google.com/u/${loginID}/uc?export=download&id=${fileId}`;
+    let tooltipText = 'ワンクリックでダウンロード';
+
+    if (/Google ドキュメント|Google Docs/i.test(rowLabel)) {
+      if (docFormat === 'none') return;
+      directURL = `https://docs.google.com/document/u/${loginID}/d/${fileId}/export?format=${docFormat}`;
+      tooltipText = `ワンクリックでダウンロード (${docFormat.toUpperCase()})`;
+    } else if (/Google スプレッドシート|Google Sheets/i.test(rowLabel)) {
+      if (sheetFormat === 'none') return;
+      directURL = `https://docs.google.com/spreadsheets/u/${loginID}/d/${fileId}/export?format=${sheetFormat}`;
+      tooltipText = `ワンクリックでダウンロード (${sheetFormat.toUpperCase()})`;
+    } else if (/Google スライド|Google Slides/i.test(rowLabel)) {
+      if (slideFormat === 'none') return;
+      directURL = `https://docs.google.com/presentation/u/${loginID}/d/${fileId}/export?format=${slideFormat}`;
+      tooltipText = `ワンクリックでダウンロード (${slideFormat.toUpperCase()})`;
+    }
+
     const directLink = document.createElement('a');
     directLink.href = directURL;
     directLink.className = 'drive-direct-download';
-    directLink.title = 'ワンクリックでダウンロード';
+    directLink.title = tooltipText;
 
     const downloadIcon = document.createElement('div');
     downloadIcon.innerHTML = downloadSvg;
@@ -174,20 +200,15 @@ function addDriveDownloadButtons() {
     downloadIcon.style.height = '18px';
     directLink.appendChild(downloadIcon);
 
-    // ドライブ本体の「クリックで選択」「ダブルクリックで開く」が誤爆しないように止める
     const stopEvent = (e) => e.stopPropagation();
     directLink.addEventListener('click', stopEvent);
     directLink.addEventListener('mousedown', stopEvent);
     directLink.addEventListener('dblclick', stopEvent);
 
-    // ファイル名セルの末尾にボタンを差し込む
     nameCell.prepend(directLink);
   });
 }
 
-// フォルダ移動やスクロールで画面が書き換わったときに自動実行する（先輩のコードと同じ仕組み！）
 const downloadObserver = new MutationObserver(() => {
   addDriveDownloadButtons();
 });
-
-downloadObserver.observe(document.body, { childList: true, subtree: true });
